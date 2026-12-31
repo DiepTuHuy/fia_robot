@@ -1,19 +1,25 @@
-"""Xem thử các cảm xúc. Không cần API key, micro hay camera.
+"""Xem thử và chơi với Fia. Không cần API key, micro hay camera.
 
-Chạy: python -m fia.demo
+Chạy: python -m fia.demo           xem lần lượt các cảm xúc
+      python -m fia.demo --pet     nuôi Fia: tự sinh hoạt, biết được vuốt ve
 """
+import sys
 import time
 
 import pygame
 
-from fia.emotion import Activity, Emotion
+from fia.application.mood import Mood
+from fia.emotion import LABELS, Activity, Emotion
 from fia.presentation.face import Face
+from fia.presentation.touch import TouchDetector
 from fia.presentation.window import RobotWindow
 
 WINDOW_SIZE = 480
-RESOLUTION = 480
-AUTO_SECONDS = 3.0
-HELP = "Trái/Phải: đổi   Space: tự chạy   L: nghe   T: nghĩ   S: nói   Esc: thoát"
+AUTO_SECONDS = 5.0
+HELP = """Trái/Phải: đổi cảm xúc   Lên/Xuống: nhảy 10 cái   Space: tự chạy
+P: nuôi Fia (rê chuột qua lại để vuốt, bấm để chọc, kéo lắc cửa sổ)
+L: nghe   T: nghĩ   S: nói   Esc: thoát"""
+STEPS = {pygame.K_LEFT: -1, pygame.K_RIGHT: 1, pygame.K_UP: 10, pygame.K_DOWN: -10}
 ACTIVITY_KEYS = {
     pygame.K_l: Activity.LISTENING,
     pygame.K_t: Activity.THINKING,
@@ -23,13 +29,13 @@ ACTIVITY_KEYS = {
 
 def main():
     pygame.init()
-    window = RobotWindow("Fia demo", (WINDOW_SIZE,) * 2, (RESOLUTION,) * 2)
-    face = Face(RESOLUTION, time.monotonic())
+    window = RobotWindow("Fia demo", WINDOW_SIZE)
+    face = Face(window.resolution, time.monotonic())
+    touch, mood = TouchDetector(WINDOW_SIZE), Mood()
     clock = pygame.time.Clock()
-    index, auto, activity = 0, True, Activity.NONE
-    changed = time.monotonic()
+    index, auto, pet, activity = 0, True, "--pet" in sys.argv[1:], Activity.NONE
+    changed, shown = time.monotonic(), None
     print(HELP)
-    print(f"Cảm xúc: {Emotion.ALL[index]}")
 
     while True:
         now = time.monotonic()
@@ -40,21 +46,32 @@ def main():
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     return
-                if event.key in (pygame.K_LEFT, pygame.K_RIGHT):
-                    step, auto = (1 if event.key == pygame.K_RIGHT else -1), False
+                if event.key in STEPS:
+                    step, auto, pet = STEPS[event.key], False, False
                 elif event.key == pygame.K_SPACE:
-                    auto, changed = not auto, now
+                    auto, pet, changed = pet or not auto, False, now
+                elif event.key == pygame.K_p:
+                    pet = not pet
+                    mood.reset()
                 elif event.key in ACTIVITY_KEYS:
                     chosen = ACTIVITY_KEYS[event.key]
                     activity = Activity.NONE if activity == chosen else chosen
             window.handle(event)
-        if auto and now - changed > AUTO_SECONDS:
+            kind = touch.handle(event, window.position[0], now)
+            if kind and pet:
+                mood.touch(kind, now)
+        if auto and not pet and now - changed > AUTO_SECONDS:
             step = 1
         if step:
             index, changed = (index + step) % len(Emotion.ALL), now
-            print(f"Cảm xúc: {Emotion.ALL[index]}")
-        face.draw(window.canvas, now, Emotion.ALL[index], activity)
-        window.present()
+        if pet:
+            mood.update(now, face_detected=False, busy=False, speaking=False)
+        emotion = mood.emotion if pet else Emotion.ALL[index]
+        if emotion != shown:
+            shown = emotion
+            number = "" if pet else f"{index + 1}/{len(Emotion.ALL)}  "
+            print(f"{number}{emotion}: {LABELS[emotion]}", flush=True)
+        window.present(face.draw(now, emotion, activity, window.pointer()))
         clock.tick(60)
 
 

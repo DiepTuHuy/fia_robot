@@ -8,18 +8,28 @@ import os
 import pygame
 from pygame._sdl2.video import Renderer, Texture, Window
 
+MAX_RESOLUTION = 960
+
 
 class RobotWindow:
-    def __init__(self, title, size, resolution):
-        """size: kích thước cửa sổ. resolution: độ phân giải ảnh vẽ, cao hơn để nét trên Retina."""
+    def __init__(self, title, size):
+        """size: cạnh cửa sổ, theo đơn vị của hệ điều hành."""
         os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
         self._window = Window(
-            title, size, borderless=True, always_on_top=True, allow_highdpi=True
+            title, (size, size), borderless=True, always_on_top=True, allow_highdpi=True
         )
         self._renderer = Renderer(self._window)
-        self.canvas = pygame.Surface(resolution, depth=32)
-        self._texture = Texture(self._renderer, resolution, streaming=True)
+        self._size = size
+        # Số pixel thật: màn hình Retina có gấp đôi kích thước cửa sổ
+        self.resolution = min(MAX_RESOLUTION, self._renderer.get_viewport().width)
+        self._texture = Texture(self._renderer, (self.resolution,) * 2, depth=32, streaming=True)
         self._grab = None
+
+    def pointer(self):
+        """Vị trí chuột trong khung 240x240, None nếu chuột ở ngoài."""
+        if not pygame.mouse.get_focused():
+            return None
+        return tuple(c * 240 / self._size for c in pygame.mouse.get_pos())
 
     @property
     def position(self):
@@ -37,8 +47,8 @@ class RobotWindow:
                 y + event.pos[1] - self._grab[1],
             )
 
-    def present(self):
-        self._texture.update(self.canvas)
+    def present(self, image):
+        self._texture.update(image)
         self._renderer.clear()
         self._renderer.blit(self._texture)
         self._renderer.present()

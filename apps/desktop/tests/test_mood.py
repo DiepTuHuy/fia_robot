@@ -1,4 +1,5 @@
-from fia.application.mood import Mood
+from fia.application.mood import PET_LEVELS, POKE_LEVELS, ROUTINES, WOKEN, Mood
+from fia.emotion import Emotion, Touch
 
 
 def tick(mood, now, face=False, busy=False, speaking=False):
@@ -30,23 +31,62 @@ def test_camera_is_ignored_while_busy():
     assert tick(mood, 2, face=True) == "happy"
 
 
-def test_gets_bored_then_sleeps_then_wakes():
+def test_lives_then_gets_bored_and_sleeps():
     mood = Mood()
-    seen = [tick(mood, second) for second in range(130)]
-    assert set(seen[:9]) == {"idle"}
-    assert len(set(seen[:90])) > 2
-    assert seen[95] == "bored" and seen[110] == "sleepy" and seen[125] == "sleep"
-    assert tick(mood, 131, face=True) == "happy"
+    seen = [tick(mood, second) for second in range(200)]
+    assert set(seen[:5]) == {"idle"}
+    assert len(set(seen[:150])) > 6
+    assert [seen[t] for t in (155, 168, 180, 190)] == ["bored", "yawn", "sleepy", "sleep"]
+    assert tick(mood, 201, face=True) == "happy"
+
+
+def test_routines_use_known_emotions():
+    names = {name for routine in ROUTINES for name in routine}
+    assert names | set(PET_LEVELS) | set(POKE_LEVELS) | {WOKEN} <= set(Emotion.ALL)
 
 
 def test_leaving_does_not_wake():
     mood = Mood()
-    for second in range(140):
+    for second in range(210):
         tick(mood, second, face=True)
     assert mood.emotion == "sleep"
-    assert tick(mood, 141) == "sleep"
+    assert tick(mood, 211) == "sleep"
     mood.reset()
     assert mood.emotion == "idle"
+
+
+def test_petting_feels_better_over_time():
+    mood = Mood()
+    seen = []
+    for tenth in range(150):
+        mood.touch(Touch.STROKE, tenth / 10)
+        seen.append(tick(mood, tenth / 10))
+    assert list(dict.fromkeys(seen)) == ["petted", "cuddle", "love"]
+    assert tick(mood, 17) == "idle"
+
+
+def test_poking_annoys_and_petting_calms():
+    mood = Mood()
+    seen = []
+    for second in range(5):
+        mood.touch(Touch.POKE, second)
+        seen.append(mood.emotion)
+    assert seen == ["surprised", "giggle", "playful", "annoyed", "angry"]
+    mood.touch(Touch.STROKE, 5)
+    assert mood.emotion == "petted"
+    mood.touch(Touch.POKE, 6)
+    assert mood.emotion == "surprised"
+    mood.touch(Touch.SHAKE, 7)
+    assert mood.emotion == "dizzy"
+
+
+def test_poke_while_asleep_wakes_grumpy():
+    mood = Mood()
+    for second in range(200):
+        tick(mood, second)
+    mood.touch(Touch.POKE, 200)
+    assert tick(mood, 201) == "grumpy"
+    assert tick(mood, 203) == "idle"
 
 
 def test_dances_to_music_but_reply_wins():

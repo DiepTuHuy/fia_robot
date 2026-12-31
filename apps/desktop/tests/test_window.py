@@ -1,13 +1,14 @@
 import pygame
 
+from fia.presentation.painter import Painter
 from fia.presentation.window import RobotWindow
 
 
 def test_draw_and_drag():
     pygame.init()
-    window = RobotWindow("Fia", (240, 240), (480, 480))
-    window.canvas.fill((255, 255, 255))
-    window.present()
+    window = RobotWindow("Fia", 240)
+    assert window.resolution >= 240
+    window.present(Painter(window.resolution).surface)
     pygame.event.get()
 
     x, y = window.position

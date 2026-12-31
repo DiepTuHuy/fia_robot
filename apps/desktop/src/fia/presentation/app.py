@@ -5,9 +5,10 @@ import pygame
 
 
 class App:
-    def __init__(self, window, face, mood, conversation, tts, music, camera, fps):
+    def __init__(self, window, face, touch, mood, conversation, tts, music, camera, fps):
         self._window = window
         self._face = face
+        self._touch = touch
         self._mood = mood
         self._conversation = conversation
         self._tts = tts
@@ -22,6 +23,7 @@ class App:
             clock.tick(self._fps)
 
     def _handle_events(self):
+        now = time.monotonic()
         last_motion = None
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -34,10 +36,16 @@ class App:
                 # Tọa độ tính theo cửa sổ, nên mỗi khung hình chỉ dời một lần
                 last_motion = event
             else:
-                self._window.handle(event)
+                self._handle_mouse(event, now)
         if last_motion:
-            self._window.handle(last_motion)
+            self._handle_mouse(last_motion, now)
         return True
+
+    def _handle_mouse(self, event, now):
+        self._window.handle(event)
+        kind = self._touch.handle(event, self._window.position[0], now)
+        if kind:
+            self._mood.touch(kind, now)
 
     def _update(self, now):
         self._conversation.update()
@@ -48,5 +56,5 @@ class App:
             speaking=self._tts.is_speaking(),
             music=self._music.is_playing(),
         )
-        self._face.draw(self._window.canvas, now, self._mood.emotion, self._conversation.activity)
-        self._window.present()
+        self._window.present(self._face.draw(
+            now, self._mood.emotion, self._conversation.activity, self._window.pointer()))
