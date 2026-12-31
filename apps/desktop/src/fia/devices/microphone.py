@@ -3,7 +3,6 @@ import wave
 from collections import deque
 from pathlib import Path
 
-import sounddevice as sd
 import webrtcvad
 
 from fia.log import log
@@ -54,6 +53,10 @@ class Microphone:
 
     def listen(self):
         """Trả về đường dẫn file wav, hoặc None nếu không có tiếng nói."""
+        # Import ở đây: thư viện báo lỗi ngay khi import nếu máy không có âm thanh,
+        # và khi đó Fia vẫn phải mở được
+        import sounddevice as sd
+
         log("MIC", "Đang nghe...")
         segmenter = SpeechSegmenter()
         with sd.RawInputStream(
