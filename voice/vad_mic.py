@@ -15,10 +15,11 @@ class VADMicrophone:
     def _is_speech(self, frame):
         return self.vad.is_speech(frame, self.rate)
 
-    def listen_and_save(self, filename="user_input.wav"):
+    def listen_and_save(self, filename="user_input.wav", start_timeout=8.0):
         """
         Thu âm dùng VAD: Tự động ngắt khi dứt lời.
-        Trả về đường dẫn file nếu thu thành công, None nếu không có tiếng.
+        Trả về đường dẫn file nếu thu thành công, None nếu không có tiếng
+        sau start_timeout giây.
         """
         log("VAD", "Đang lắng nghe (Chờ tiếng nói)...")
         
@@ -32,6 +33,8 @@ class VADMicrophone:
         has_spoken = False           
         silence_duration = 0         
         max_silence_blocks = 15      
+        waited_blocks = 0
+        max_wait_blocks = int(start_timeout * 1000 / self.chunk_duration_ms)
         
         try:
             while True:
@@ -59,7 +62,10 @@ class VADMicrophone:
                             log("VAD", "Đã dứt lời. Dừng thu âm.")
                             break
                     else:
-                        pass
+                        waited_blocks += 1
+                        if waited_blocks >= max_wait_blocks:
+                            log("VAD", "Không nghe thấy gì. Dừng chờ.")
+                            break
                 
                 if len(frames) > 330: # ~10 giây
                      log("VAD", "Nói quá dài, tự động cắt.")

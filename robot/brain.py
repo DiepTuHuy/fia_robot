@@ -8,6 +8,9 @@ from assets.eye_state import EyeState
 from utils import log
 import time 
 
+COMMAND_PATTERN = re.compile(r"\[(?:(?:PLAY_MUSIC|VOL|LOOP):.*|STOP_MUSIC(?::.*)?)\]", re.IGNORECASE)
+MAX_TAG_LENGTH = 200
+
 class Brain:
     def __init__(self):
         # Cấu hình Safety
@@ -78,42 +81,41 @@ class Brain:
         try:
             response = self.chat_session.send_message(full_prompt, stream=True)
             
+            # Thẻ có thể bị cắt giữa hai chunk, nên phần "[..." chưa đóng
+            # được giữ lại trong buffer để ghép với chunk sau.
+            buffer = ""
             for chunk in response:
-                if chunk.text:
-                    raw_text = chunk.text
-                    
-                    # --- BƯỚC 1: TÁCH RIÊNG LỆNH NHẠC (FIX LỖI ĐỌC TAG) ---
-                    # Tìm thẻ lệnh
-                    music_match = re.search(r"\[(PLAY_MUSIC|STOP_MUSIC|VOL|LOOP):(.*?)]", raw_text, re.IGNORECASE)
-                    if not music_match:
-                         music_match = re.search(r"\[(STOP_MUSIC|LOOP:ON|LOOP:OFF)\]", raw_text, re.IGNORECASE)
+                if not chunk.text:
+                    continue
+                buffer += chunk.text
 
-                    if music_match:
-                        cmd_string = music_match.group(0)
-                        
-                        # 1. Trả về LỆNH RIÊNG (để Main xử lý logic)
-                        # Gửi kèm HAPPY để mắt vui lên
-                        yield cmd_string, EyeState.HAPPY
-                        
-                        # 2. XÓA LỆNH KHỎI VĂN BẢN (để Main không đọc nhầm)
-                        raw_text = raw_text.replace(cmd_string, "")
+                while buffer:
+                    start = buffer.find("[")
+                    if start != 0:
+                        # Phần lời nói đứng trước thẻ (hoặc toàn bộ nếu không có thẻ)
+                        text = buffer if start == -1 else buffer[:start]
+                        buffer = buffer[len(text):]
+                        yield text, None
+                        continue
 
-                    # --- BƯỚC 2: XỬ LÝ CẢM XÚC ---
-                    emotion_tag = None
-                    match = re.search(r"\[(STATIC|EXCITED|SAD|ANGER|DISDAIN)\]", raw_text, re.IGNORECASE)
-                    
-                    if match:
-                        tag_str = match.group(1).upper()
-                        emotion_tag = self.emotion_map.get(tag_str, EyeState.IDLE)
-                        # Xóa thẻ cảm xúc
-                        raw_text = re.sub(r"\[.*?\]\s*", "", raw_text)
+                    end = buffer.find("]")
+                    if end == -1:
+                        if len(buffer) <= MAX_TAG_LENGTH:
+                            break  # Chờ chunk sau
+                        # Quá dài, không phải thẻ: coi "[" là văn bản thường
+                        buffer = buffer[1:]
+                        continue
 
-                    # --- BƯỚC 3: TRẢ VỀ LỜI NÓI (Đã sạch bóng các thẻ) ---
-                    if raw_text.strip():
-                        yield raw_text, emotion_tag
-                    elif emotion_tag:
-                        yield "", emotion_tag
-            
+                    tag = buffer[:end + 1]
+                    buffer = buffer[end + 1:]
+                    if COMMAND_PATTERN.fullmatch(tag):
+                        yield tag, EyeState.HAPPY
+                    else:
+                        # Thẻ lạ bị bỏ qua để Fia không đọc thành tiếng
+                        emotion = self.emotion_map.get(tag[1:-1].strip().upper())
+                        if emotion:
+                            yield "", emotion
+
         except Exception as e:
             log("BRAIN_ERROR", f"Lỗi Gemini: {e}")
             yield "Fia bị mất kết nối với não bộ...", EyeState.SAD

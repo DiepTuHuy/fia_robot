@@ -129,13 +129,18 @@ class Eyes:
         return frames, fps
     
     def set_state(self, new_state):
+        # Đang chạy Outro: chỉ đổi đích đến, không cắt ngang Outro
+        if self.play_mode == "outro":
+            self.next_state_pending = new_state
+            return
+
         if new_state == self.current_state: return
 
         # Kiểm tra xem trạng thái hiện tại có Outro trong RAM không
         current_outro_frames = self.outro_cache.get(self.current_state)
         
         # Nếu có Outro -> Chạy Outro trước rồi mới chuyển
-        if current_outro_frames and self.play_mode != "outro":
+        if current_outro_frames:
             self.next_state_pending = new_state
             self.start_ram_playback("outro")
         else:

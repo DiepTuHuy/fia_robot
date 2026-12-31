@@ -33,6 +33,8 @@ is_processing = False
 was_music_playing = False 
 last_ai_emotion_time = 0 
 AI_EMOTION_HOLD_DURATION = 4.0 
+ai_emotion_active = False # Mắt đang giữ cảm xúc do AI đặt
+VOLUME_STEP = 20
 
 # --- BIẾN CHO LOGIC VISION MỚI ---
 vision_last_face_status = False # Trạng thái frame trước (Có mặt hay không)
@@ -40,7 +42,7 @@ vision_state_start_time = 0     # Thời điểm bắt đầu trạng thái cả
 VISION_TRANSITION_TIME = 7.0    # Sau 3 giây thì chuyển cảm xúc (Vui -> Idle, Sợ -> Buồn)
 
 def conversation_flow():
-    global is_processing, was_music_playing, last_ai_emotion_time
+    global is_processing, was_music_playing, last_ai_emotion_time, ai_emotion_active
     
     is_processing = True 
     mouth = global_modules['mouth']
@@ -84,18 +86,31 @@ def conversation_flow():
 
                 if music_match:
                     cmd_full = music_match.group(0)
+                    # Đọc nốt phần lời đứng trước lệnh
+                    if sentence_buffer.strip():
+                        mouth.speak(sentence_buffer.strip())
+                        sentence_buffer = ""
                     if "PLAY_MUSIC" in cmd_full.upper():
                         song = music_match.group(2).strip()
                         mouth.speak(f"Ok, mở bài {song}")
-                        was_music_playing = False
-                        music_player.play_song_from_youtube(song)
+                        if music_player.play_song_from_youtube(song):
+                            was_music_playing = False
+                        else:
+                            mouth.speak(f"Fia không mở được bài {song} rồi.")
                     elif "STOP_MUSIC" in cmd_full.upper():
                         mouth.speak("Đã dừng nhạc.")
                         music_player.stop_music()
                         was_music_playing = False
+                    elif cmd_full.upper().startswith("[VOL:"):
+                        direction = music_match.group(2).strip().upper()
+                        if direction == "UP":
+                            music_player.change_volume(VOLUME_STEP)
+                        elif direction == "DOWN":
+                            music_player.change_volume(-VOLUME_STEP)
                     
                     robot_eyes.set_state(EyeState.HAPPY)
                     last_ai_emotion_time = time.time()
+                    ai_emotion_active = True
                     text_chunk = text_chunk.replace(cmd_full, "")
 
                 # Xử lý cảm xúc AI
@@ -103,6 +118,7 @@ def conversation_flow():
                     log("EMOTION", f"AI Set State: {emotion_tag}")
                     robot_eyes.set_state(emotion_tag)
                     last_ai_emotion_time = time.time()
+                    ai_emotion_active = True
 
                 if text_chunk:
                     sentence_buffer += text_chunk
@@ -127,7 +143,7 @@ def conversation_flow():
         is_processing = False
 
 def run():
-    global is_processing, global_modules, was_music_playing, last_ai_emotion_time
+    global is_processing, global_modules, was_music_playing, last_ai_emotion_time, ai_emotion_active
     global vision_last_face_status, vision_state_start_time
     
     pygame.init()
@@ -188,10 +204,13 @@ def run():
                         was_music_playing = True 
                     else:
                         was_music_playing = False
-                    threading.Thread(target=conversation_flow).start()
+                    threading.Thread(target=conversation_flow, daemon=True).start()
 
         # --- LOGIC ĐIỀU KHIỂN MẮT ---
         current_time = time.time()
+        # Còn đang nói thì vẫn giữ cảm xúc của câu trả lời
+        if ai_emotion_active and global_modules['mouth'].is_speaking():
+            last_ai_emotion_time = current_time
         is_ai_holding = (current_time - last_ai_emotion_time) < AI_EMOTION_HOLD_DURATION
         
         # Chỉ xử lý Camera khi AI không đang chiếm quyền (Vui/Giận từ hội thoại) và không đang xử lý
@@ -200,6 +219,11 @@ def run():
             face_detected = global_modules['camera'].face_detected
             eyes_module = global_modules['robot_eyes']
             
+            # Hết thời gian giữ cảm xúc AI -> Về bình thường
+            if ai_emotion_active:
+                eyes_module.set_state(EyeState.IDLE)
+                ai_emotion_active = False
+
             # 1. PHÁT HIỆN SỰ THAY ĐỔI (Edge Detection)
             if face_detected and not vision_last_face_status:
                 # Vừa mới thấy mặt -> Vui ngay lập tức

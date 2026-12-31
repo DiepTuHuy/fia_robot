@@ -3,6 +3,7 @@ from yt_dlp import YoutubeDL
 from utils import log
 import os
 import glob
+import shutil
 import sys
 
 class MusicPlayer:
@@ -26,7 +27,7 @@ class MusicPlayer:
         base_path = os.path.dirname(os.path.abspath(sys.argv[0]))
         ffmpeg_path = os.path.join(base_path, 'ffmpeg.exe')
         if os.path.exists(ffmpeg_path): return ffmpeg_path
-        return None
+        return shutil.which('ffmpeg')
 
     def set_volume(self, level):
         """Đặt âm lượng cụ thể (0-100)"""
@@ -46,9 +47,11 @@ class MusicPlayer:
 
     def play_song_from_youtube(self, song_title):
         log("PLAYER", f"Đang tìm: {song_title}...")
-        self.cleanup_temp()
         ffmpeg_location = self.get_ffmpeg_path()
-        if not ffmpeg_location: return False
+        if not ffmpeg_location:
+            log("PLAYER_ERROR", "Không tìm thấy ffmpeg. Đặt ffmpeg.exe cạnh main.py hoặc cài vào PATH.")
+            return False
+        self.cleanup_temp()
 
         ydl_opts = {
             'format': 'bestaudio/best',
