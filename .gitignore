@@ -7,3 +7,7 @@ __pycache__/
 *.exe
 temp_music.*
 temp_input.*
+*.egg-info/
+.pytest_cache/
+build/
+.DS_Store
