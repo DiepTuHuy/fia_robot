@@ -6,13 +6,12 @@ from fia.emotion import Emotion
 
 MAX_TAG_LENGTH = 200
 
-EMOTION_TAGS = {
+EMOTION_TAGS = {name.upper(): name for name in Emotion.ALL}
+# Tên thẻ của bản cũ
+EMOTION_TAGS.update({
     "STATIC": Emotion.IDLE,
-    "EXCITED": Emotion.HAPPY,
-    "SAD": Emotion.SAD,
     "ANGER": Emotion.ANGRY,
-    "DISDAIN": Emotion.DISDAIN,
-}
+})
 COMMAND_PATTERN = re.compile(
     r"\[(PLAY_MUSIC|VOL|STOP_MUSIC)(?::(.*))?\]", re.IGNORECASE | re.DOTALL
 )

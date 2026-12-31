@@ -1,16 +1,17 @@
-"""Vòng lặp chính: nhận phím và chuột, cập nhật cảm xúc, vẽ mắt."""
+"""Vòng lặp chính: nhận phím và chuột, cập nhật cảm xúc, vẽ khuôn mặt."""
 import time
 
 import pygame
 
 
 class App:
-    def __init__(self, window, eyes, mood, conversation, tts, camera, fps):
+    def __init__(self, window, face, mood, conversation, tts, music, camera, fps):
         self._window = window
-        self._eyes = eyes
+        self._face = face
         self._mood = mood
         self._conversation = conversation
         self._tts = tts
+        self._music = music
         self._camera = camera
         self._fps = fps
 
@@ -45,6 +46,7 @@ class App:
             face_detected=self._camera.face_detected,
             busy=self._conversation.busy,
             speaking=self._tts.is_speaking(),
+            music=self._music.is_playing(),
         )
-        self._eyes.draw(self._window.canvas, now, self._mood.emotion, self._conversation.activity)
+        self._face.draw(self._window.canvas, now, self._mood.emotion, self._conversation.activity)
         self._window.present()

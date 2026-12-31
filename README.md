@@ -1,6 +1,6 @@
 # Fia Robot
 
-Fia là robot để bàn nói tiếng Việt. Bản hiện tại chạy trên máy tính: một cửa sổ 240x240 pixel hiển thị đôi mắt, webcam phát hiện khuôn mặt, micro nghe câu hỏi và Gemini trả lời bằng giọng nói.
+Fia là robot để bàn nói tiếng Việt. Bản hiện tại chạy trên máy tính: một cửa sổ nhỏ hiển thị khuôn mặt, webcam phát hiện khuôn mặt, micro nghe câu hỏi và Gemini trả lời bằng giọng nói.
 
 <img src="docs/images/fia-front.png" alt="Ảnh ý tưởng thiết kế robot Fia" width="320">
 
@@ -10,11 +10,29 @@ Fia là robot để bàn nói tiếng Việt. Bản hiện tại chạy trên m�
 
 - Trò chuyện bằng tiếng Việt, tự ngừng thu âm khi người dùng nói xong
 - Ngắt lời Fia bằng phím `Space`
-- 6 cảm xúc: `idle`, `happy`, `sad`, `scare`, `angry`, `disdain`
-- Mắt chớp và liếc ngẫu nhiên, đổi chuyển động khi nghe, nghĩ và nói
+- 26 cảm xúc vẽ bằng code, chuyển tiếp liền mạch ở 60 FPS
+- Chớp mắt, liếc ngẫu nhiên; để yên 2 phút thì chán rồi ngủ
+- Khuôn mặt đổi chuyển động khi nghe, nghĩ, nói và khi có nhạc
 - Phản ứng khi webcam thấy hoặc mất khuôn mặt
 - Phát nhạc từ YouTube, tăng giảm âm lượng nhạc bằng giọng nói
 - Cửa sổ không viền, luôn nằm trên cùng, kéo được bằng chuột
+
+![26 cảm xúc của Fia](docs/images/emotions.gif)
+
+## Xem thử khuôn mặt
+
+Không cần API key, micro hay camera. Làm phần [Cài đặt](#cài-đặt) (bỏ qua mục Cấu hình), rồi chạy:
+
+```bash
+python -m fia.demo
+```
+
+| Phím | Kết quả |
+|---|---|
+| `Trái`, `Phải` | Đổi cảm xúc |
+| `Space` | Bật hoặc tắt tự chuyển |
+| `L`, `T`, `S` | Thử trạng thái nghe, nghĩ, nói |
+| `Esc` | Thoát |
 
 ## Yêu cầu
 
@@ -53,6 +71,11 @@ pip install -e apps/desktop
 
 ### Cấu hình
 
+Lấy API key:
+
+1. Đăng nhập [Google AI Studio](https://aistudio.google.com/apikey) bằng tài khoản Google.
+2. Bấm nút tạo API key và sao chép key.
+
 Tạo file `.env` ở thư mục gốc của repo:
 
 ```env
@@ -64,6 +87,7 @@ GEMINI_API_KEY="key_cua_ban"
 | `GEMINI_API_KEY` | (bắt buộc) | Key của Gemini |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Model dùng để trò chuyện |
 | `FIA_STT` | `google` | Bộ nhận dạng giọng nói: `google` hoặc `gemini`. Thử `gemini` nếu hay nói xen tiếng Anh |
+| `FIA_WINDOW_SIZE` | `240` | Cạnh cửa sổ, tính bằng pixel |
 
 File `.env` đã nằm trong `.gitignore`. Không commit API key.
 
@@ -83,12 +107,14 @@ Ví dụ câu lệnh: "Mở bài Lạc Trôi", "Tăng âm lượng", "Dừng nh�
 
 ## Kiến trúc
 
-Repo là monorepo: ứng dụng nằm trong `apps/`, tài nguyên dùng chung nằm trong `assets/`. Mã của `apps/desktop` chia thành bốn tầng. Tầng trên được gọi tầng dưới, tầng dưới không gọi ngược lên; `tests/test_architecture.py` kiểm tra quy tắc này.
+Repo là monorepo: ứng dụng nằm trong `apps/`, tài nguyên hình ảnh nằm trong `assets/` và `docs/`. Mã của `apps/desktop` chia thành bốn tầng. Tầng trên được gọi tầng dưới, tầng dưới không gọi ngược lên; `tests/test_architecture.py` kiểm tra quy tắc này.
 
 ```mermaid
 flowchart TD
     subgraph P[presentation: giao diện]
-        App[app.py] --> Eyes[eyes.py]
+        App[app.py] --> Face[face.py]
+        Face --> Expressions[expressions.py]
+        Face --> Props[props.py]
         App --> Window[window.py]
     end
     subgraph A[application: xử lý]
@@ -127,22 +153,27 @@ Gemini chèn thẻ vào câu trả lời. Fia không đọc các thẻ này thà
 
 | Thẻ | Tác dụng |
 |---|---|
-| `[STATIC]` | Cảm xúc `idle` |
-| `[EXCITED]` | Cảm xúc `happy` |
-| `[SAD]` | Cảm xúc `sad` |
-| `[ANGER]` | Cảm xúc `angry` |
-| `[DISDAIN]` | Cảm xúc `disdain` |
+| `[HAPPY]`, `[LOVE]`, `[ANGRY]`... | Đổi cảm xúc; tên thẻ là tên cảm xúc viết hoa |
 | `[PLAY_MUSIC: tên bài]` | Tìm và phát bài hát |
 | `[STOP_MUSIC]` | Dừng nhạc |
 | `[VOL: UP]`, `[VOL: DOWN]` | Tăng hoặc giảm âm lượng nhạc 20% |
 
-### Animation mắt
+### Khuôn mặt
 
-Mỗi cảm xúc có ba video 60 FPS trong `assets/eyes/`: `<tên>_intro.mp4`, `<tên>_loop.mp4` và `<tên>_outro.mp4`. Để thêm cảm xúc mới:
+Khuôn mặt được vẽ trực tiếp, không dùng video hay ảnh. Mỗi cảm xúc trong `expressions.py` gồm ba phần:
 
-1. Tạo ba video. Intro bắt đầu và outro kết thúc ở mắt mở bình thường; outro bắt đầu từ khung đầu của loop.
-2. Thêm tên vào `emotion.py`.
-3. Thêm thẻ vào `reply_parser.py` và `SYSTEM_INSTRUCTION` trong `chat.py`.
+- Hình dáng: khoảng 40 thông số như độ rộng mắt, độ khép và độ nghiêng của mí, màu, miệng.
+- Chuyển động: một hàm theo thời gian, ví dụ nhún khi vui hoặc run khi sợ.
+- Chi tiết phụ: tim bay, nước mắt, Zzz, kính râm... vẽ trong `props.py`.
+
+`face.py` nối mỗi thông số với một lò xo kéo về giá trị của cảm xúc hiện tại. Khi cảm xúc đổi giữa chừng, khuôn mặt đi tiếp từ hình dáng đang có.
+
+Để thêm cảm xúc mới:
+
+1. Thêm tên vào `emotion.py`.
+2. Mô tả hình dáng trong `expressions.py`.
+3. Thêm thẻ vào `SYSTEM_INSTRUCTION` trong `services/chat.py`.
+4. Xem kết quả bằng `python -m fia.demo`.
 
 ## Cấu trúc thư mục
 
@@ -153,6 +184,7 @@ fia_robot/
 │       ├── pyproject.toml
 │       ├── src/fia/
 │       │   ├── __main__.py  # Điểm khởi chạy
+│       │   ├── demo.py      # Xem thử khuôn mặt
 │       │   ├── config.py
 │       │   ├── emotion.py
 │       │   ├── log.py
@@ -162,7 +194,7 @@ fia_robot/
 │       │   └── devices/
 │       └── tests/
 ├── assets/
-│   ├── eyes/                # Video animation đang dùng
+│   ├── eyes/                # Video mắt của bản cũ, ứng dụng không dùng
 │   └── eyes_frames/         # Ảnh PNG của bản cũ, ứng dụng không dùng
 ├── docs/
 └── tools/                   # Script phụ, không thuộc ứng dụng
@@ -188,7 +220,7 @@ Hình ảnh webcam được xử lý trên máy và không được lưu lại.
 
 ## Lộ trình
 
-- [ ] Thêm cảm xúc và animation mắt
+- [ ] Âm thanh phản ứng cho từng cảm xúc
 - [ ] Nhận diện từng người
 - [ ] Điều khiển phần cứng
 

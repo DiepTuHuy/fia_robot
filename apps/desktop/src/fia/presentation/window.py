@@ -3,16 +3,22 @@
 Dùng API cửa sổ của SDL2 có sẵn trong pygame, nên Windows và macOS chạy
 chung một mã.
 """
+import os
+
 import pygame
 from pygame._sdl2.video import Renderer, Texture, Window
 
 
 class RobotWindow:
-    def __init__(self, title, size):
-        self._window = Window(title, size, borderless=True, always_on_top=True)
+    def __init__(self, title, size, resolution):
+        """size: kích thước cửa sổ. resolution: độ phân giải ảnh vẽ, cao hơn để nét trên Retina."""
+        os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
+        self._window = Window(
+            title, size, borderless=True, always_on_top=True, allow_highdpi=True
+        )
         self._renderer = Renderer(self._window)
-        self.canvas = pygame.Surface(size, depth=32)
-        self._texture = Texture(self._renderer, size, streaming=True)
+        self.canvas = pygame.Surface(resolution, depth=32)
+        self._texture = Texture(self._renderer, resolution, streaming=True)
         self._grab = None
 
     @property

@@ -28,3 +28,39 @@ def test_camera_is_ignored_while_busy():
     mood = Mood()
     assert tick(mood, 1, face=True, busy=True) == "idle"
     assert tick(mood, 2, face=True) == "happy"
+
+
+def test_gets_bored_then_sleeps_then_wakes():
+    mood = Mood()
+    seen = [tick(mood, second) for second in range(130)]
+    assert set(seen[:9]) == {"idle"}
+    assert len(set(seen[:90])) > 2
+    assert seen[95] == "bored" and seen[110] == "sleepy" and seen[125] == "sleep"
+    assert tick(mood, 131, face=True) == "happy"
+
+
+def test_leaving_does_not_wake():
+    mood = Mood()
+    for second in range(140):
+        tick(mood, second, face=True)
+    assert mood.emotion == "sleep"
+    assert tick(mood, 141) == "sleep"
+    mood.reset()
+    assert mood.emotion == "idle"
+
+
+def test_dances_to_music_but_reply_wins():
+    mood = Mood()
+    mood.update(1, face_detected=False, busy=False, speaking=False, music=True)
+    assert mood.emotion == "music"
+    mood.set_from_reply("angry", 2)
+    mood.update(2, face_detected=False, busy=False, speaking=False, music=True)
+    assert mood.emotion == "angry"
+
+
+def test_sadness_ends():
+    mood = Mood()
+    tick(mood, 1, face=True)
+    assert tick(mood, 2) == "scare"
+    assert tick(mood, 10) == "sad"
+    assert tick(mood, 22) == "idle"

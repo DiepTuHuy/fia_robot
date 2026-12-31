@@ -5,7 +5,7 @@ from fia.presentation.window import RobotWindow
 
 def test_draw_and_drag():
     pygame.init()
-    window = RobotWindow("Fia", (240, 240))
+    window = RobotWindow("Fia", (240, 240), (480, 480))
     window.canvas.fill((255, 255, 255))
     window.present()
     pygame.event.get()

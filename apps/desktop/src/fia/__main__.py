@@ -11,7 +11,7 @@ from fia.devices.camera import FaceCamera
 from fia.devices.microphone import Microphone
 from fia.log import log
 from fia.presentation.app import App
-from fia.presentation.eyes import Eyes
+from fia.presentation.face import Face
 from fia.presentation.window import RobotWindow
 from fia.services.chat import GeminiChat
 from fia.services.music_player import MusicPlayer
@@ -26,8 +26,10 @@ def main():
         log("SYSTEM", "Không mở được loa, Fia sẽ không có tiếng.")
 
     with tempfile.TemporaryDirectory(prefix="fia_", ignore_cleanup_errors=True) as temp_dir:
-        window = RobotWindow(config.WINDOW_TITLE, config.SCREEN_SIZE)
-        eyes = Eyes(config.EYES_DIR, config.SCREEN_SIZE, time.monotonic())
+        window = RobotWindow(
+            config.WINDOW_TITLE, (config.WINDOW_SIZE,) * 2, (config.RESOLUTION,) * 2
+        )
+        face = Face(config.RESOLUTION, time.monotonic())
         tts = TextToSpeech(temp_dir)
         music = MusicPlayer(temp_dir)
         mood = Mood()
@@ -38,7 +40,7 @@ def main():
         camera.start()
         tts.speak("Fia đã sẵn sàng.")
         try:
-            App(window, eyes, mood, conversation, tts, camera, config.FPS).run()
+            App(window, face, mood, conversation, tts, music, camera, config.FPS).run()
         except KeyboardInterrupt:
             pass
         finally:
