@@ -5,7 +5,7 @@ import pygame
 
 
 class App:
-    def __init__(self, window, face, touch, mood, conversation, tts, music, camera, fps):
+    def __init__(self, window, face, touch, mood, conversation, tts, music, camera, sounds, vocalizer, fps):
         self._window = window
         self._face = face
         self._touch = touch
@@ -14,6 +14,8 @@ class App:
         self._tts = tts
         self._music = music
         self._camera = camera
+        self._sounds = sounds
+        self._vocalizer = vocalizer
         self._fps = fps
 
     def run(self):
@@ -32,6 +34,8 @@ class App:
                 return False
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                 self._conversation.start()
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_m:
+                self._sounds.toggle_mute()
             elif event.type == pygame.MOUSEMOTION:
                 # Tọa độ tính theo cửa sổ, nên mỗi khung hình chỉ dời một lần
                 last_motion = event
@@ -46,6 +50,12 @@ class App:
         kind = self._touch.handle(event, self._window.position[0], now)
         if kind:
             self._mood.touch(kind, now)
+            if not self._occupied():
+                self._sounds.touch(kind)
+
+    def _occupied(self):
+        """Đang nghe, đang nói hoặc có nhạc: Fia không kêu để khỏi lẫn vào micro và giọng đọc."""
+        return self._conversation.busy or self._tts.is_speaking() or self._music.is_playing()
 
     def _update(self, now):
         self._conversation.update()
@@ -58,3 +68,4 @@ class App:
         )
         self._window.present(self._face.draw(
             now, self._mood.emotion, self._conversation.activity, self._window.pointer()))
+        self._vocalizer.update(now, self._face.clock, self._mood.emotion, allowed=not self._occupied())

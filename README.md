@@ -17,6 +17,7 @@ Fia là robot để bàn nói tiếng Việt. Bản hiện tại chạy trên m�
 - Khuôn mặt đổi chuyển động khi nghe, nghĩ, nói và khi có nhạc
 - Phản ứng khi webcam thấy hoặc mất khuôn mặt
 - Phát nhạc từ YouTube, tăng giảm âm lượng nhạc bằng giọng nói
+- Tiếng kêu riêng cho từng cảm xúc, tổng hợp bằng code; nhai, hắt xì, bóng nảy khớp với hình
 - Cửa sổ không viền, luôn nằm trên cùng, kéo được bằng chuột
 
 ![24 trong số 148 cảm xúc của Fia](docs/images/emotions.gif)
@@ -41,6 +42,8 @@ python -m fia.demo --pet
 | `Lên`, `Xuống` | Nhảy 10 cảm xúc |
 | `P` | Bật hoặc tắt chế độ nuôi |
 | `Space` | Bật hoặc tắt tự chuyển |
+| `M` | Tắt hoặc bật tiếng kêu |
+| `V` | Nghe thử giọng nói (cần Internet, không cần API key) |
 | `L`, `T`, `S` | Thử trạng thái nghe, nghĩ, nói |
 | `Esc` | Thoát |
 
@@ -105,6 +108,7 @@ GEMINI_API_KEY="key_cua_ban"
 | `GEMINI_API_KEY` | (bắt buộc) | Key của Gemini |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Model dùng để trò chuyện |
 | `FIA_STT` | `google` | Bộ nhận dạng giọng nói: `google` hoặc `gemini`. Thử `gemini` nếu hay nói xen tiếng Anh |
+| `FIA_SOUND_VOLUME` | `60` | Độ to của tiếng kêu, từ 0 đến 100; `0` là tắt |
 | `FIA_WINDOW_SIZE` | `240` | Cạnh cửa sổ, tính bằng pixel |
 
 File `.env` đã nằm trong `.gitignore`. Không commit API key.
@@ -118,6 +122,7 @@ python -m fia
 | Thao tác | Kết quả |
 |---|---|
 | `Space` | Bắt đầu nghe, hoặc ngắt lời khi Fia đang nói. Dừng sau 8 giây nếu không có tiếng nói |
+| `M` | Tắt hoặc bật tiếng kêu |
 | Kéo chuột trái | Di chuyển cửa sổ |
 | `Esc` | Thoát |
 
@@ -141,12 +146,15 @@ flowchart TD
         Conversation[conversation.py] --> Parser[reply_parser.py]
         Conversation --> Sentences[sentences.py]
         Conversation --> Mood[mood.py]
+        Vocalizer[vocalizer.py]
     end
     subgraph S[services: dịch vụ]
         Chat[chat.py]
         STT[speech_to_text.py]
         TTS[text_to_speech.py]
         Music[music_player.py]
+        Sounds[sound_effects.py] --> Bank[sound_bank.py]
+        Bank --> Synth[synth.py]
     end
     subgraph D[devices: thiết bị]
         Mic[microphone.py]
@@ -190,11 +198,16 @@ Khuôn mặt được vẽ trực tiếp, không dùng video hay ảnh. Mỗi c�
 
 `face.py` nối mỗi thông số với một lò xo kéo về giá trị của cảm xúc hiện tại. Khi cảm xúc đổi giữa chừng, khuôn mặt đi tiếp từ hình dáng đang có.
 
-Để thêm cảm xúc mới:
+### Tiếng kêu
+
+Fia không dùng file ghi âm. `synth.py` tạo giọng kêu và tiếng động bằng numpy. `sound_bank.py` mô tả mỗi cảm xúc kêu thế nào; mỗi lần kêu, cao độ và nhịp thay đổi một chút. `vocalizer.py` chọn lúc kêu, và giữ im lặng khi Fia đang nghe, đang nói hoặc đang phát nhạc.
+
+### Thêm cảm xúc mới
 
 1. Thêm tên và nghĩa tiếng Việt vào `CATALOG` trong `emotion.py`. Thẻ cho Gemini được tạo từ danh sách này.
 2. Mô tả bằng `_add(...)` trong `expressions.py`.
-3. Xem kết quả bằng `python -m fia.demo`.
+3. Thêm tiếng kêu vào `VOICES` hoặc `CUES` trong `sound_bank.py`.
+4. Xem kết quả bằng `python -m fia.demo`.
 
 ## Cấu trúc thư mục
 
@@ -241,7 +254,6 @@ Hình ảnh webcam được xử lý trên máy và không được lưu lại.
 
 ## Lộ trình
 
-- [ ] Âm thanh phản ứng cho từng cảm xúc
 - [ ] Nhận diện từng người
 - [ ] Điều khiển phần cứng
 

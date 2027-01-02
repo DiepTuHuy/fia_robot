@@ -116,6 +116,11 @@ class Face:
         return self._painter.surface
 
     @property
+    def clock(self):
+        """Đồng hồ diễn, để tiếng động khớp với chuyển động."""
+        return self._time
+
+    @property
     def values(self):
         return dict(zip(FIELDS, self._shape.value))
 

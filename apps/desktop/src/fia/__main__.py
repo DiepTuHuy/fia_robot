@@ -7,6 +7,7 @@ import pygame
 from fia import config
 from fia.application.conversation import Conversation
 from fia.application.mood import Mood
+from fia.application.vocalizer import Vocalizer
 from fia.devices.camera import FaceCamera
 from fia.devices.microphone import Microphone
 from fia.log import log
@@ -16,6 +17,7 @@ from fia.presentation.touch import TouchDetector
 from fia.presentation.window import RobotWindow
 from fia.services.chat import GeminiChat
 from fia.services.music_player import MusicPlayer
+from fia.services.sound_effects import SoundEffects
 from fia.services.speech_to_text import SpeechToText
 from fia.services.text_to_speech import TextToSpeech
 
@@ -33,6 +35,7 @@ def main():
         face = Face(window.resolution, time.monotonic())
         tts = TextToSpeech(temp_dir)
         music = MusicPlayer(temp_dir)
+        sounds = SoundEffects(config.SOUND_VOLUME)
         mood = Mood()
         camera = FaceCamera()
         conversation = Conversation(
@@ -43,12 +46,13 @@ def main():
         try:
             App(
                 window, face, TouchDetector(config.WINDOW_SIZE), mood, conversation, tts, music, camera,
-                config.FPS,
+                sounds, Vocalizer(sounds), config.FPS,
             ).run()
         except KeyboardInterrupt:
             pass
         finally:
             camera.stop()
+            sounds.stop()
             tts.interrupt()
             music.stop()
             pygame.quit()
